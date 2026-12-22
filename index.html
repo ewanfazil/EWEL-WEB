@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EWEL APP</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f2f6f5;--fg:#10262b;--box:#fff;--accent:#0b7a75}
+  @media(prefers-color-scheme:dark){:root{--bg:#0e191c;--fg:#e6f0ef;--box:#182a2e;--accent:#19a39c}}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);padding:32px 20px}
+  main{max-width:360px;margin:auto}
+  input,button{width:100%;box-sizing:border-box;font-size:16px;padding:13px;margin-top:10px;border-radius:10px;border:1px solid var(--accent);background:var(--box);color:var(--fg)}
+  button.primary{background:var(--accent);color:#fff}
+  button.link{border:0;background:none;color:var(--accent)}
+  [hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>EWEL APP</h1>
+
+  <section id="auth">
+    <input id="email" type="email" placeholder="Email" autocomplete="email">
+    <input id="password" type="password" placeholder="Password (6 or more characters)">
+    <button class="primary" id="signup">Sign up</button>
+    <button id="login">Log in</button>
+    <button class="link" id="forgot">Forgot password?</button>
+  </section>
+
+  <section id="verify" hidden>
+    <p>We sent a link to your email. Open it, then come back. Check spam too.</p>
+    <button class="primary" id="check">I have verified</button>
+    <button id="resend">Send the link again</button>
+  </section>
+
+  <section id="home" hidden>
+    <p>Welcome, <b id="who"></b>. Chat comes next.</p>
+  </section>
+
+  <button class="link" id="logout" hidden>Log out</button>
+  <p id="msg" role="status"></p>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  sendEmailVerification, sendPasswordResetEmail, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+// Replace this block with your own Firebase config
+const firebaseConfig = {
+  apiKey: "PASTE_HERE",
+  authDomain: "PASTE_HERE",
+  projectId: "PASTE_HERE",
+  appId: "PASTE_HERE"
+};
+
+const $ = id => document.getElementById(id);
+const say = text => $("msg").textContent = text;
+const auth = getAuth(initializeApp(firebaseConfig));
+
+function show(user) {
+  $("auth").hidden = !!user;
+  $("verify").hidden = !user || user.emailVerified;
+  $("home").hidden = !user || !user.emailVerified;
+  $("logout").hidden = !user;
+  $("who").textContent = user ? user.email : "";
+}
+
+async function run(task) {
+  say("Please wait...");
+  try { say(await task() || ""); }
+  catch (e) { say("Could not do that: " + (e.code || e.message)); }
+}
+
+const email = () => $("email").value.trim();
+const pass = () => $("password").value;
+
+$("signup").onclick = () => run(async () => {
+  const { user } = await createUserWithEmailAndPassword(auth, email(), pass());
+  await sendEmailVerification(user);
+  return "Verification email sent.";
+});
+$("login").onclick = () => run(async () => {
+  await signInWithEmailAndPassword(auth, email(), pass());
+});
+$("forgot").onclick = () => run(async () => {
+  await sendPasswordResetEmail(auth, email());
+  return "If that email has an account, a reset link is on the way.";
+});
+$("resend").onclick = () => run(async () => {
+  await sendEmailVerification(auth.currentUser);
+  return "Sent again.";
+});
+$("check").onclick = () => run(async () => {
+  await auth.currentUser.reload();
+  await auth.currentUser.getIdToken(true);
+  show(auth.currentUser);
+  return auth.currentUser.emailVerified ? "Email verified." : "Not verified yet.";
+});
+$("logout").onclick = () => run(() => signOut(auth));
+
+onAuthStateChanged(auth, show);
+</script>
+</body>
+</html>
